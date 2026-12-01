@@ -94,6 +94,13 @@ dev = [
 [project.urls]
 Homepage = "https://github.com/scDiffEq/scDiffEq"
 
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
