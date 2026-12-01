@@ -86,7 +86,9 @@ class Simulation(ABCParse.ABCParse):
         return self._TIME.max()
 
     @property
-    def _N_STEPS(self) -> float:
+    def _N_STEPS(self) -> int:
+        if self._T_GIVEN:
+            return len(self.t)
         return int(((self._T_MAX - self._T_MIN) / self._dt) + 1)
 
     def _assert_time_span(self) -> None:
