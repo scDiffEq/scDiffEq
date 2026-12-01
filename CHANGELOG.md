@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+### Model loading, simulation and path handling
+
+- `sdq.io.load_model` accepts `str` as well as `pathlib.Path` for `ckpt_path` and
+  `project_path`. It also works when only `project_path`, `version` and `epoch` are
+  given (`epoch` defaults to `"last"`); this previously raised `AttributeError`.
+- `sdq.io.load_model` restores a custom `time_key` that is not auto-detected (for
+  example `"day"`). It was previously lost on reload, and loading failed with
+  `TypeError: only list-like objects are allowed to be passed to isin()` because
+  `t0_idx` was `None`. The key is recovered from the saved `hparams.yaml` and is
+  applied only if the column exists in the `adata` passed in.
+- `FatePerturbationExperiment` accepts `str` for `save_path` and creates missing
+  parent directories.
+- **Behavior change:** `sdq.tl.simulate` now names the time column of the simulated
+  data after `time_key` instead of always using `"t"`. The default for `time_key`
+  is now `None` (previously `"Time point"`): it is inferred from `adata.obs`
+  (`"t"`, `"Time point"`, ...) and falls back to `"t"`. Code that passes a custom
+  `time_key`, or whose `adata` uses a `"Time point"` column, and reads
+  `adata_sim.obs["t"]` must read that key instead. Pass the same `time_key` to
+  downstream tools that default to `"t"` (`annotate_cell_fate`,
+  `final_state_per_simulation`, and the plotting functions).
+  `FatePerturbationExperiment` now forwards its `time_key` to `simulate` and
+  `annotate_cell_fate`; a `time_key` other than `"t"` previously failed with
+  `KeyError`.
+- Simulated data can be written with `write_h5ad`: `sdq.tl.simulate` stores
+  `adata_sim.uns["sim_idx"]` as a `numpy` array instead of a `pandas.Index`
+  (whether `idx` is passed as a `pandas.Index`, a list or an array), and
+  `annotate_gene_features` stores `uns["gene_ids"]` as an array instead of a
+  `pandas.Series`; neither pandas type can be serialized. Code that calls Index
+  or Series methods on these entries should wrap them (e.g.
+  `pd.Index(adata_sim.uns["sim_idx"])`). `FatePerturbationExperiment` no longer
+  deletes `sim_idx` before saving its simulations.
+- **Behavior change:** `annotate_cell_fate` stores `adata_sim.uns["fate_counts"]` as
+  a `pandas.DataFrame` (one row per fate, indexed by label, with a `count` column)
+  instead of a dict. Fate labels containing `/` (e.g. `"Mono/Neu"`) previously made
+  `write_h5ad` fail, because dict keys become HDF5 keys. Replace
+  `uns["fate_counts"]["Monocyte"]` with `uns["fate_counts"].loc["Monocyte", "count"]`.
+- `grouped_expression` (development module
+  `scdiffeq.tools.dev._grouped_expression`, not exported) can now be imported
+  and runs on anndata 0.12. It reads the `uns["gene_ids"]` array written by
+  `annotate_gene_features`.
+
 ### Observation routing and fate-batch compatibility (#127)
 
 - The configured growth-weight column now precedes all auxiliary observations

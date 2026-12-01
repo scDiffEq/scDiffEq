@@ -6,7 +6,6 @@ import cell_perturb
 import lightning
 import logging
 import numpy as np
-import os
 import pandas as pd
 import pathlib
 import scipy.stats
@@ -24,7 +23,7 @@ from ._simulation import simulate
 
 
 # -- set typing: --------------------------------------------------------------
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Union
 
 
 # -- operational class: -------------------------------------------------------
@@ -151,7 +150,7 @@ class FatePerturbationExperiment(ABCParse.ABCParse):
         N: int = 200,
         time_key: str = "t",
         save_simulation: bool = False,
-        save_path: Optional[pathlib.Path] = pathlib.Path("./scdiffeq_simulations"),
+        save_path: Union[str, pathlib.Path] = pathlib.Path("./scdiffeq_simulations"),
         *args,
         **kwargs,
     ) -> None:
@@ -254,28 +253,25 @@ class FatePerturbationExperiment(ABCParse.ABCParse):
             diffeq=self.DiffEq,
             use_key="X_pca_prtb",
             t = self._t_sim,
-#             time_key = self._time_key,
+            time_key = self._time_key,
         )
         adata_sim_ctrl = simulate(
             adata=self.adata_prtb,
             diffeq=self.DiffEq,
             use_key="X_pca_ctrl",
             t = self._t_sim,
-#             time_key = self._time_key,
+            time_key = self._time_key,
         )
         
         
         if self._save_simulation:
             
-            if not self._save_path.exists():
-                os.mkdir(self._save_path)
-            
+            self._save_path = pathlib.Path(self._save_path)
+            self._save_path.mkdir(parents=True, exist_ok=True)
+
             self.adata_sim_prtb = adata_sim_prtb
             self.adata_sim_ctrl = adata_sim_ctrl
             _genes_ = "_".join(self._genes)
-            
-            del self.adata_sim_prtb.uns['sim_idx']
-            del self.adata_sim_ctrl.uns['sim_idx']
             
             self.adata_sim_prtb.write_h5ad(self._save_path.joinpath(f"adata.{_genes_}.prtb.h5ad"))
             self.adata_sim_ctrl.write_h5ad(self._save_path.joinpath(f"adata.{_genes_}.ctrl.h5ad"))
@@ -291,10 +287,14 @@ class FatePerturbationExperiment(ABCParse.ABCParse):
         ctrl.obs["replicate"] = rep
         
         annotate_cell_state(prtb, kNN = self._model.kNN, obs_key = self._obs_key, silent=True)
-        annotate_cell_fate(prtb, state_key = self._obs_key, silent=True)
+        annotate_cell_fate(
+            prtb, state_key=self._obs_key, time_key=self._time_key, silent=True
+        )
 
         annotate_cell_state(ctrl, kNN = self._model.kNN, obs_key = self._obs_key, silent=True)
-        annotate_cell_fate(ctrl, state_key = self._obs_key, silent=True)
+        annotate_cell_fate(
+            ctrl, state_key=self._obs_key, time_key=self._time_key, silent=True
+        )
         
         return ctrl, prtb
 
