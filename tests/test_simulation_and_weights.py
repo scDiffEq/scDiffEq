@@ -14,6 +14,7 @@ import logging
 import numpy as np
 import pandas as pd
 import pytest
+import torch
 
 
 # -- fixtures: ----------------------------------------------------------------
@@ -209,3 +210,74 @@ def test_sim_id_survives_indices_of_unequal_length(time_course):
 
     pairs = sim.obs[["z0_idx", "sim_i"]].apply(tuple, axis=1)
     assert sim.obs["sim"].nunique() == pairs.nunique()
+
+
+def test_simulate_with_explicit_t_on_single_timepoint_adata(time_course):
+    """Explicit ``t`` should determine the number of output steps, not ``dt``."""
+    import scdiffeq as sdq
+
+    model = sdq.scDiffEq(
+        adata=time_course,
+        latent_dim=50,
+        use_key="X_pca",
+        time_key="Time point",
+        mu_hidden=[8, 8],
+        sigma_hidden=[4, 4],
+        silent=True,
+    )
+    t0_idx = time_course.obs.index[time_course.obs["Time point"] == 2.0][:3]
+    t0_only = time_course[t0_idx].copy()
+    t = torch.tensor([2.0, 4.0, 6.0])
+    N = 2
+
+    sim = sdq.tl.simulate(
+        adata=t0_only,
+        diffeq=model.DiffEq,
+        idx=t0_idx,
+        use_key="X_pca",
+        time_key="Time point",
+        t=t,
+        N=N,
+    )
+
+    assert sim.shape == (len(t) * len(t0_idx) * N, 50)
+    np.testing.assert_allclose(np.unique(sim.obs["t"]), [2.0, 4.0, 6.0])
+    assert sim.obs["sim"].nunique() == len(t0_idx) * N
+
+    # Verify initial-state rows align with their recorded z0_idx labels
+    init = sim[sim.obs["t"] == 2.0]
+    expected_X0 = t0_only[init.obs["z0_idx"]].obsm["X_pca"]
+    np.testing.assert_allclose(init.X, expected_X0, atol=1e-5)
+
+
+def test_simulate_with_explicit_t_non_default_length(time_course):
+    """Explicit ``t`` with length != (t_max - t_min) / dt + 1 aligns obs metadata."""
+    import scdiffeq as sdq
+
+    model = sdq.scDiffEq(
+        adata=time_course,
+        latent_dim=50,
+        use_key="X_pca",
+        time_key="Time point",
+        mu_hidden=[8, 8],
+        sigma_hidden=[4, 4],
+        silent=True,
+    )
+    t0_idx = time_course.obs.index[time_course.obs["Time point"] == 2.0][:2]
+    t = torch.linspace(2.0, 6.0, 5)
+    N = 3
+
+    sim = sdq.tl.simulate(
+        adata=time_course,
+        diffeq=model.DiffEq,
+        idx=t0_idx,
+        use_key="X_pca",
+        time_key="Time point",
+        t=t,
+        N=N,
+    )
+
+    assert sim.shape == (len(t) * len(t0_idx) * N, 50)
+    np.testing.assert_allclose(np.unique(sim.obs["t"]), [2.0, 3.0, 4.0, 5.0, 6.0])
+    assert (sim.obs["t"] == 6.0).sum() == len(t0_idx) * N
+    assert sim.obs["sim"].nunique() == len(t0_idx) * N
