@@ -22,9 +22,12 @@
   `adata_sim.obs["t"]` must read that key instead. Pass the same `time_key` to
   downstream tools that default to `"t"` (`annotate_cell_fate`,
   `final_state_per_simulation`, and the plotting functions).
-  `FatePerturbationExperiment` now forwards its `time_key` to `simulate`.
+  `FatePerturbationExperiment` now forwards its `time_key` to `simulate` and
+  `annotate_cell_fate`; a `time_key` other than `"t"` previously failed with
+  `KeyError`.
 - Simulated data can be written with `write_h5ad`: `sdq.tl.simulate` stores
-  `adata_sim.uns["sim_idx"]` as a `numpy` array instead of a `pandas.Index`, and
+  `adata_sim.uns["sim_idx"]` as a `numpy` array instead of a `pandas.Index`
+  (whether `idx` is passed as a `pandas.Index`, a list or an array), and
   `annotate_gene_features` stores `uns["gene_ids"]` as an array instead of a
   `pandas.Series`; neither pandas type can be serialized. Code that calls Index
   or Series methods on these entries should wrap them (e.g.
@@ -35,6 +38,10 @@
   instead of a dict. Fate labels containing `/` (e.g. `"Mono/Neu"`) previously made
   `write_h5ad` fail, because dict keys become HDF5 keys. Replace
   `uns["fate_counts"]["Monocyte"]` with `uns["fate_counts"].loc["Monocyte", "count"]`.
+- `grouped_expression` (development module
+  `scdiffeq.tools.dev._grouped_expression`, not exported) can now be imported
+  and runs on anndata 0.12. It reads the `uns["gene_ids"]` array written by
+  `annotate_gene_features`.
 
 ### Observation routing and fate-batch compatibility (#127)
 
