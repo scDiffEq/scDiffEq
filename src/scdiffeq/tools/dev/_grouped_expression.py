@@ -3,11 +3,8 @@
 import anndata
 import ABCParse
 import adata_query
+import numpy as np
 import pandas as pd
-
-
-# -- import local dependencies: ------------------------------------------------
-from ..core import utils
 
 
 # -- set typing: ---------------------------------------------------------------
@@ -63,11 +60,14 @@ class GroupedExpression(ABCParse.ABCParse):
         if isinstance(X_gene, pd.DataFrame):
             X_gene = X_gene.values
 
-        var_names = self.adata.uns[self._gene_id_key]
+        # stored as an array by annotate_gene_features; older objects hold a Series
+        gene_ids = np.asarray(self.adata.uns[self._gene_id_key])
+        var = pd.DataFrame(
+            {self._gene_id_key: gene_ids}, index=pd.Index(gene_ids, dtype=str)
+        )
         self.adata = anndata.AnnData(
             X=X_gene,
-            dtype=X_gene.dtype,
-            var=var_names.to_frame(),
+            var=var,
             obs=self.adata.obs,
         )
         self._use_key = "X"

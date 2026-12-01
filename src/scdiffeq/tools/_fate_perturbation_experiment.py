@@ -6,7 +6,6 @@ import cell_perturb
 import lightning
 import logging
 import numpy as np
-import os
 import pandas as pd
 import pathlib
 import scipy.stats
@@ -288,10 +287,14 @@ class FatePerturbationExperiment(ABCParse.ABCParse):
         ctrl.obs["replicate"] = rep
         
         annotate_cell_state(prtb, kNN = self._model.kNN, obs_key = self._obs_key, silent=True)
-        annotate_cell_fate(prtb, state_key = self._obs_key, silent=True)
+        annotate_cell_fate(
+            prtb, state_key=self._obs_key, time_key=self._time_key, silent=True
+        )
 
         annotate_cell_state(ctrl, kNN = self._model.kNN, obs_key = self._obs_key, silent=True)
-        annotate_cell_fate(ctrl, state_key = self._obs_key, silent=True)
+        annotate_cell_fate(
+            ctrl, state_key=self._obs_key, time_key=self._time_key, silent=True
+        )
         
         return ctrl, prtb
 
